@@ -120,7 +120,7 @@ async def _not_found_middleware(request, handler):
     """
     try:
         return await handler(request)
-    except web.HTTPNotFound:
+    except web.HTTPNotFound as not_found:
         path = request.path
         accepts_html = "text/html" in request.headers.get("Accept", "")
         if path.startswith(("/api/", "/static/", "/webhooks/")) or not accepts_html:
@@ -128,7 +128,8 @@ async def _not_found_middleware(request, handler):
         try:
             body = await _load_template("404.html")
         except Exception:
-            raise
+            # No branded page available: keep the plain 404 instead of a 500.
+            raise not_found
         return web.Response(
             text=body,
             content_type="text/html",
