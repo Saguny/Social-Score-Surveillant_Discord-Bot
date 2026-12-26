@@ -274,8 +274,6 @@ class Database(
             await conn.execute("CREATE INDEX IF NOT EXISTS idx_users_last_checkin ON users (last_checkin)")
             await conn.execute("CREATE INDEX IF NOT EXISTS idx_users_has_chatted_guild ON users (has_chatted, guild_id)")
             await conn.execute("CREATE INDEX IF NOT EXISTS idx_score_history_user_ts ON score_history (guild_id, user_id, timestamp)")
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_turbo_positions_status ON turbo_positions (status) WHERE status = 'open'")
-            await conn.execute("ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS opened_at BIGINT")
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS portfolio_history (
                     guild_id BIGINT NOT NULL,
@@ -342,6 +340,7 @@ class Database(
                     PRIMARY KEY (guild_id, user_id, ticker)
                 )
             """)
+            await conn.execute("ALTER TABLE portfolios ADD COLUMN IF NOT EXISTS opened_at BIGINT")
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS turbos (
                     id          SERIAL PRIMARY KEY,
@@ -366,6 +365,7 @@ class Database(
                     status     TEXT NOT NULL DEFAULT 'open'
                 )
             """)
+            await conn.execute("CREATE INDEX IF NOT EXISTS idx_turbo_positions_status ON turbo_positions (status) WHERE status = 'open'")
             await conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS stock_trades  INTEGER NOT NULL DEFAULT 0")
             await conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS stock_profit  BIGINT  NOT NULL DEFAULT 0")
             await conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS turbo_opened  INTEGER NOT NULL DEFAULT 0")
@@ -711,7 +711,6 @@ class Database(
             await conn.execute("ALTER TABLE users ALTER COLUMN total_yuan_earned  TYPE BIGINT USING total_yuan_earned::BIGINT")
             await conn.execute("ALTER TABLE users ALTER COLUMN total_yuan_spent   TYPE BIGINT USING total_yuan_spent::BIGINT")
             await conn.execute("ALTER TABLE guild_config ADD COLUMN IF NOT EXISTS gacha_roller_only BOOLEAN NOT NULL DEFAULT FALSE")
-            await conn.execute("ALTER TABLE vn_stories ADD COLUMN IF NOT EXISTS episode_number INT NOT NULL DEFAULT 1")
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS vn_stories (
                     id          TEXT PRIMARY KEY,
@@ -725,6 +724,7 @@ class Database(
                     created_at  BIGINT NOT NULL DEFAULT 0
                 )
             """)
+            await conn.execute("ALTER TABLE vn_stories ADD COLUMN IF NOT EXISTS episode_number INT NOT NULL DEFAULT 1")
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS vn_scenes (
                     id            TEXT NOT NULL,

@@ -405,9 +405,12 @@ def _discord_redirect_uri(request) -> str:
     base = os.getenv("DISCORD_REDIRECT_URI", "")
     if base:
         return base
-    scheme = request.headers.get("X-Forwarded-Proto", "http")
-    host   = request.headers.get("X-Forwarded-Host", request.host)
-    return f"{scheme}://{host}/social-credit/auth/discord/callback"
+    # nginx passes the original Host header through; X-Forwarded-Host is
+    # client-controlled and ignored. The scheme is only taken from the local proxy.
+    scheme = "http"
+    if (request.remote or "") in _TRUSTED_PROXIES:
+        scheme = request.headers.get("X-Forwarded-Proto", "http")
+    return f"{scheme}://{request.host}/social-credit/auth/discord/callback"
 
 
 async def _discord_session(request) -> dict | None:
@@ -607,7 +610,7 @@ def _normalize_slug(title: str) -> str:
 
 def _check_origin(request) -> bool:
     origin = request.headers.get("Origin", "")
-    host   = request.headers.get("X-Forwarded-Host", request.host)
+    host   = request.host
     if not origin:
         return True
     parsed = urllib.parse.urlparse(origin)
@@ -1615,7 +1618,14 @@ async def _handle_admin_requests(request):
     if sort not in ("votes", "newest"):
         sort = "votes"
     rows = await db.get_pending_requests(limit=50, sort=sort)
-    return web.json_response({"requests": [dict(r) for r in rows]})
+    out = []
+    for r in rows:
+        d = dict(r)
+        # Discord snowflakes exceed JS Number precision; send them as strings.
+        if d.get("discord_id") is not None:
+            d["discord_id"] = str(d["discord_id"])
+        out.append(d)
+    return web.json_response({"requests": out})
 
 
 async def _handle_admin_requests_reject(request):
@@ -2116,8 +2126,14 @@ async def _handle_admin_requests_ban(request):
     except Exception:
         return web.json_response({"error": "Invalid JSON"}, status=400)
 
-    discord_id = body.get("discord_id")
-    if not isinstance(discord_id, int):
+    raw_id = body.get("discord_id")
+    if isinstance(raw_id, str) and raw_id.isascii() and raw_id.isdigit():
+        discord_id = int(raw_id)
+    elif isinstance(raw_id, int) and not isinstance(raw_id, bool):
+        discord_id = raw_id
+    else:
+        discord_id = 0
+    if discord_id <= 0:
         return web.json_response({"error": "discord_id required"}, status=400)
 
     db = request.app["db"]

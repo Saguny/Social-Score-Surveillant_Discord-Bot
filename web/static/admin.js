@@ -520,7 +520,7 @@ async function loadPendingRequests() {
           <div class="req-actions">
             <button class="req-btn req-approve" data-title="${_re(req.wiki_title)}" onclick="approveRequest(${req.id}, this.dataset.title)">Approve</button>
             <button class="req-btn req-reject"  onclick="toggleReqReject(${req.id})">Decline</button>
-            <button class="req-btn req-ban"     onclick="banSubmitter(${req.id}, ${req.discord_id})">Ban</button>
+            <button class="req-btn req-ban"     data-discord-id="${_esc(req.discord_id)}" onclick="banSubmitter(${req.id}, this.dataset.discordId)">Ban</button>
             <button class="req-btn req-edit"    onclick="toggleReqEdit(${req.id})">Edit</button>
           </div>
         </div>
