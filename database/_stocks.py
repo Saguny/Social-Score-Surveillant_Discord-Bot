@@ -194,7 +194,7 @@ class StocksMixin:
                 if total_cost < 1:
                     return None
                 user = await conn.fetchrow(
-                    "SELECT yuan FROM users WHERE guild_id = $1 AND user_id = $2",
+                    "SELECT yuan FROM users WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                     guild_id, user_id,
                 )
                 if not user or user["yuan"] < total_cost:
@@ -220,8 +220,13 @@ class StocksMixin:
     async def sell_stock(self, guild_id: int, user_id: int, ticker: str, shares: float, price: float) -> dict | None:
         async with self._pool.acquire() as conn:
             async with conn.transaction():
+                # Lock order matches buy_stock (users, then portfolios) to avoid deadlocks.
+                await conn.execute(
+                    "SELECT 1 FROM users WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
+                    guild_id, user_id,
+                )
                 pos = await conn.fetchrow(
-                    "SELECT shares, avg_cost FROM portfolios WHERE guild_id = $1 AND user_id = $2 AND ticker = $3",
+                    "SELECT shares, avg_cost FROM portfolios WHERE guild_id = $1 AND user_id = $2 AND ticker = $3 FOR UPDATE",
                     guild_id, user_id, ticker,
                 )
                 if not pos or float(pos["shares"]) < shares - 1e-9:
@@ -276,7 +281,7 @@ class StocksMixin:
         async with self._pool.acquire() as conn:
             async with conn.transaction():
                 user = await conn.fetchrow(
-                    "SELECT yuan FROM users WHERE guild_id = $1 AND user_id = $2",
+                    "SELECT yuan FROM users WHERE guild_id = $1 AND user_id = $2 FOR UPDATE",
                     guild_id, user_id,
                 )
                 if not user or user["yuan"] < cost:

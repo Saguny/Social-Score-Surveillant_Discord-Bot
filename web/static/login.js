@@ -1,4 +1,5 @@
-const next = new URLSearchParams(location.search).get("next") || "/social-credit/admin";
+const rawNext = new URLSearchParams(location.search).get("next") || "";
+const next = rawNext.startsWith("/social-credit/") ? rawNext : "/social-credit/admin";
 document.getElementById("form").addEventListener("submit", async e => {
   e.preventDefault();
   const res = await fetch("/api/auth", {

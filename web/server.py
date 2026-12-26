@@ -27,6 +27,7 @@ from config.stocks import (
 from config.market_hours import is_market_hours, all_exchange_status
 
 PORT = int(os.getenv("PORT", 8080))
+HOST = os.getenv("HOST", "127.0.0.1")
 _runner = None
 _cache: StatCache | None = None
 
@@ -139,20 +140,25 @@ async def _not_found_middleware(request, handler):
 async def _is_authed(request) -> bool:
     admin_token = os.getenv("ADMIN_TOKEN", "")
     if not admin_token:
-        return True
+        return False
     cookie = request.cookies.get("auth", "")
     if not cookie:
         return False
     return bool(await cache_get(f"websession:{cookie}"))
 
 
+_TRUSTED_PROXIES = {"127.0.0.1", "::1"}
+
+
 def _client_ip(request) -> str:
-    xff = request.headers.get("X-Forwarded-For", "")
-    if xff:
-        hops = [h.strip() for h in xff.split(",") if h.strip()]
-        if hops:
-            return hops[0]
-    return request.remote or ""
+    # X-Forwarded-For is client-controlled and is ignored. X-Real-IP is only
+    # trusted when the request comes from the local reverse proxy (nginx).
+    peer = request.remote or ""
+    if peer in _TRUSTED_PROXIES:
+        real_ip = request.headers.get("X-Real-IP", "").strip()
+        if real_ip:
+            return real_ip
+    return peer
 
 
 def _admin_ip_allowed(request) -> bool:
@@ -478,6 +484,10 @@ async def _handle_discord_auth(request):
     raise web.HTTPFound(f"https://discord.com/api/oauth2/authorize?{params}")
 
 
+def _is_safe_next(path: str) -> bool:
+    return path == "/social-credit" or path.startswith("/social-credit/")
+
+
 async def _handle_discord_callback(request):
     code  = request.rel_url.query.get("code", "")
     state = request.rel_url.query.get("state", "")
@@ -485,8 +495,8 @@ async def _handle_discord_callback(request):
         raise web.HTTPFound("/social-credit/account")
 
     nonce, _, encoded_next = state.partition(".")
-    fallback = urllib.parse.unquote(encoded_next) if encoded_next else "/social-credit/account"
-    if not fallback.startswith("/"):
+    fallback = urllib.parse.unquote(encoded_next) if encoded_next else ""
+    if not _is_safe_next(fallback):
         fallback = "/social-credit/account"
 
     cached = await cache_get(f"oauthNonce:{nonce}")
@@ -494,7 +504,7 @@ async def _handle_discord_callback(request):
         raise web.HTTPFound(f"{fallback}?error=oauth_expired")
     await cache_delete(f"oauthNonce:{nonce}")
     next_safe = cached.decode() if isinstance(cached, bytes) else cached
-    if not next_safe.startswith("/"):
+    if not _is_safe_next(next_safe):
         next_safe = fallback
 
     client_id     = os.getenv("DISCORD_CLIENT_ID", "")
@@ -3074,6 +3084,6 @@ async def start_web_server(db):
 
     _runner = web.AppRunner(app)
     await _runner.setup()
-    site = web.TCPSite(_runner, "0.0.0.0", PORT)
+    site = web.TCPSite(_runner, HOST, PORT)
     await site.start()
-    print(f"Web dashboard running on port {PORT}")
+    print(f"Web dashboard running on {HOST}:{PORT}")

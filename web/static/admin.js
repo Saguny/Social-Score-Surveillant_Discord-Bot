@@ -219,7 +219,7 @@ async function lookupUser() {
         </div>
       </div>
       <input type="number" class="form-control form-control-sm ul-amt" placeholder="+/- amount">
-      <button class="btn-run" onclick="applyYuan('${_esc(g.guild_id)}','${_esc(data.user_id)}', this)">Apply</button>
+      <button class="btn-run" data-guild-id="${_esc(g.guild_id)}" data-user-id="${_esc(data.user_id)}" onclick="applyYuan(this.dataset.guildId, this.dataset.userId, this)">Apply</button>
     </div>`).join('');
 }
 
@@ -518,7 +518,7 @@ async function loadPendingRequests() {
             ${badges}
           </div>
           <div class="req-actions">
-            <button class="req-btn req-approve" onclick="approveRequest(${req.id}, '${_re(req.wiki_title).replace(/'/g, "\\'")}')">Approve</button>
+            <button class="req-btn req-approve" data-title="${_re(req.wiki_title)}" onclick="approveRequest(${req.id}, this.dataset.title)">Approve</button>
             <button class="req-btn req-reject"  onclick="toggleReqReject(${req.id})">Decline</button>
             <button class="req-btn req-ban"     onclick="banSubmitter(${req.id}, ${req.discord_id})">Ban</button>
             <button class="req-btn req-edit"    onclick="toggleReqEdit(${req.id})">Edit</button>
@@ -731,7 +731,7 @@ async function loadCharacters() {
       ? `<img src="${_esc(img)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ch-noimg',textContent:'?'}))">`
       : '<div class="ch-noimg">?</div>';
     return `
-      <button class="ch-row" onclick="openCharacter('${_esc(c.character_id)}')">
+      <button class="ch-row" data-cid="${_esc(c.character_id)}" onclick="openCharacter(this.dataset.cid)">
         <div class="ch-thumb">${thumb}</div>
         <div class="ch-main">
           <div class="ch-name">${_esc(c.name)}${c.enabled ? '' : ' <span class="ch-flag off">disabled</span>'}${c.vn_exclusive ? ' <span class="ch-flag vn">VN</span>' : ''}</div>
@@ -817,16 +817,16 @@ async function openCharacter(cid) {
       <label class="form-label mt-2">Add image URLs (one per line)</label>
       <textarea class="form-control mono-input" id="ce-newimg" rows="2" placeholder="https://…"></textarea>
       <div class="d-flex gap-2 mt-2 flex-wrap">
-        <button class="btn-run" onclick="uploadCharImages('${_esc(c.character_id)}')">Upload to R2</button>
+        <button class="btn-run" data-cid="${_esc(c.character_id)}" onclick="uploadCharImages(this.dataset.cid)">Upload to R2</button>
         <button class="btn-run" onclick="addCharImageDirect()">Add as-is</button>
       </div>
       <div class="hint-line">Upload mirrors the image into R2 so cards never hotlink. "Add as-is" keeps the external URL.</div>
     </div>
     <div class="drawer-foot">
-      <button class="btn-run btn-danger-soft" onclick="deleteCharacter('${_esc(c.character_id)}','${_esc(c.name).replace(/'/g, "\\'")}')">Delete</button>
+      <button class="btn-run btn-danger-soft" data-cid="${_esc(c.character_id)}" data-name="${_esc(c.name)}" onclick="deleteCharacter(this.dataset.cid, this.dataset.name)">Delete</button>
       <div class="toolbar-spacer"></div>
       <button class="btn-run" onclick="closeCharacter()">Cancel</button>
-      <button class="btn-run btn-primary-soft" onclick="saveCharacter('${_esc(c.character_id)}')">Save changes</button>
+      <button class="btn-run btn-primary-soft" data-cid="${_esc(c.character_id)}" onclick="saveCharacter(this.dataset.cid)">Save changes</button>
     </div>`;
 
   _ceImages = (c.image_urls || []).slice();
@@ -1044,7 +1044,7 @@ async function loadTeam() {
         <div class="hint-line">${_esc(m.discord_id)}${m.note ? ' · ' + _esc(m.note) : ''}${m.added_by_username ? ' · added by @' + _esc(m.added_by_username) : ''}</div>
       </div>
       <span class="ch-tag">${_esc(m.role_label)}</span>
-      <button class="btn-run btn-danger-soft btn-compact" onclick="removeTeamMember('${_esc(m.discord_id)}')">Remove</button>
+      <button class="btn-run btn-danger-soft btn-compact" data-discord-id="${_esc(m.discord_id)}" onclick="removeTeamMember(this.dataset.discordId)">Remove</button>
     </div>`).join('');
 
   list.innerHTML = (envRows + rows) || '<div class="empty-state">No team members yet.</div>';

@@ -1433,7 +1433,9 @@ class StocksCog(commands.Cog, name="Stocks"):
         proceeds = max(0, int(int(row["cost"]) * factor))
         pnl      = proceeds - int(row["cost"])
 
-        await self.bot.db.close_turbo_position(position_id, pnl, "closed")
+        closed = await self.bot.db.close_turbo_position(position_id, pnl, "closed")
+        if not closed:
+            return await interaction.followup.send("Position not found or already closed.", ephemeral=True)
         await self.bot.db.add_yuan(interaction.guild_id, interaction.user.id, proceeds)
         await self.bot.db.update_turbo_stats(interaction.guild_id, interaction.user.id, knocked=False, pnl=pnl)
         await self._check_realized_profit(interaction.guild, interaction.user)
